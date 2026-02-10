@@ -1,0 +1,24 @@
+node_modules
+dist
+out
+
+# env files
+.env
+.env.*
+
+# generated
+generated/prisma
+
+# logs
+*.log
+
+# OS
+.DS_Store
+
+# IDE
+.idea
+.vscode
+
+# project notes
+project-deep-dive.txt
+changes-summary.txt

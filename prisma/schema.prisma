@@ -1,0 +1,84 @@
+// Prisma Schema - Database Design
+// This defines your database structure
+
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma/client"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enum: Fixed set of allowed values
+// Use enums when a field can only be one of specific values
+enum Role {
+  STUDENT
+  INSTRUCTOR
+}
+
+// User Model - The base entity for authentication
+model User {
+  id        String   @id @default(uuid())  // UUID = universally unique identifier
+  email     String   @unique               // @unique = no duplicates allowed
+  password  String                         // Will store hashed password
+  name      String
+  role      Role                           // References the enum above
+  createdAt DateTime @default(now())       // Auto-set on creation
+
+  // 1:Many Relations - One user can have many of these
+  courses   Course[]    // If INSTRUCTOR: courses they created
+  purchases Purchase[]  // If STUDENT: courses they bought
+}
+
+// Course Model - The product being sold
+model Course {
+  id          String   @id @default(uuid())
+  title       String
+  description String?                      // ? = optional field
+  price       Int                          // Price in cents (avoid decimals)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt          // Auto-updates on modification
+
+  // Foreign Key - Links to User table
+  instructorId String
+  instructor   User     @relation(fields: [instructorId], references: [id])
+  // fields: which column in THIS table
+  // references: which column in the OTHER table
+
+  // 1:Many - One course has many lessons and purchases
+  lessons   Lesson[]
+  purchases Purchase[]
+}
+
+// Lesson Model - Content within a course
+model Lesson {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+
+  // Foreign Key - Links to Course
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // onDelete: Cascade = delete lessons when course is deleted
+}
+
+// Purchase Model - Records which user bought which course
+// This is a JOIN table but structured as 1:many (not many:many)
+model Purchase {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  // Two Foreign Keys
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+  
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id])
+
+  // Compound unique constraint - prevents duplicate purchases
+  @@unique([userId, courseId])
+}

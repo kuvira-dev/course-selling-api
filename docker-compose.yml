@@ -1,0 +1,85 @@
+# ============================================
+# DOCKER COMPOSE - FULL STACK SETUP
+# ============================================
+# Run with: docker compose up -d
+# Stop with: docker compose down
+# View logs: docker compose logs -f api
+
+services:
+  # ---------- PostgreSQL Database ----------
+  db:
+    image: postgres:15-alpine
+    container_name: course-api-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: course_selling
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persist database data
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---------- API Server ----------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: course-api-server
+    ports:
+      - "3000:3000"
+    environment:
+      # Database connection (references db service)
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/course_selling
+      JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${PORT}
+    depends_on:
+      db:
+        condition: service_healthy
+    # Wait for migrations to complete before starting
+    command: >
+      sh -c "
+        echo 'Waiting for database...' &&
+        sleep 2 &&
+        echo 'Running migrations...' &&
+        bunx prisma migrate deploy &&
+        echo 'Starting server...' &&
+        bun run src/index.ts
+      "
+
+volumes:
+  postgres_data:
+  
+# ============================================
+# USAGE INSTRUCTIONS
+# ============================================
+#
+# 1. Start everything:
+#    docker-compose up -d
+#
+# 2. Check logs:
+#    docker-compose logs -f api
+#
+# 3. Run migrations manually (if needed):
+#    docker-compose exec api bunx prisma migrate deploy
+#
+# 4. Open Prisma Studio (database GUI):
+#    docker-compose exec api bunx prisma studio
+#
+# 5. Access database directly:
+#    docker-compose exec db psql -U postgres -d course_selling
+#
+# 6. Stop everything:
+#    docker-compose down
+#
+# 7. Stop and remove data:
+#    docker-compose down -v
+#
+# 8. Rebuild after code changes:
+#    docker-compose up -d --build
